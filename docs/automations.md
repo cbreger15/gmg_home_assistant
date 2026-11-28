@@ -68,6 +68,26 @@ The stall monitor needs probe 1's rate of rise in °F per hour. Create it once:
     - condition: numeric_state
       entity_id: sensor.green_mountain_grill_gmg12272191_probe_1_temperature
       above: 145
+    # Not on a finished probe. A finished piece of meat sits at or above its
+    # target and reads "stalled" for as long as the grill keeps it warm: the
+    # 45-minute hold, and up to 12 hours after someone takes over. So probe 1
+    # must be below its target (or have none), and that target must not have
+    # been announced this cook. The announced record is optional:
+    # sensor.grill_probe_1_announced_target (the target, with an announced_at
+    # attribute) and sensor.grill_cook_started, from the author's own
+    # configuration. Without them only the first half applies.
+    - alias: "Probe 1 is not finished: below its target, and that target not announced"
+      condition: template
+      value_template: >-
+        {% set target = states('number.green_mountain_grill_gmg12272191_probe_1_target_temperature') | float(0) %}
+        {% set temp = states('sensor.green_mountain_grill_gmg12272191_probe_1_temperature') | float(0) %}
+        {% set rec = 'sensor.grill_probe_1_announced_target' %}
+        {% set said_at = state_attr(rec, 'announced_at') | as_datetime(none) %}
+        {% set cook = states('sensor.grill_cook_started') | as_datetime(none) %}
+        {% set announced = states(rec) | float(-1) == target
+             and said_at is not none
+             and (cook is none or said_at >= cook) %}
+        {{ (target <= 0 or temp < target) and not announced }}
     - alias: "Not again within 4 hours: a failed poll re-arms the trigger"
       condition: template
       value_template: >-
@@ -523,6 +543,7 @@ The stall monitor needs probe 1's rate of rise in °F per hour. Create it once:
   - If probe 1 still reads at or above its target, the next failed poll starts the hold again. It sets the grill to 150°F, even if you had taken over, and turns it off 45 minutes later unless you change the setpoint. Failed polls happen often, so expect this within an hour or two of the restart.
   - That includes a restart during the 45-minute hold: the hold starts over. If probe 1 has cooled below its target by then, nothing turns the grill off, and it stays at 150°F until you do.
   - After a restart during a shutdown check, there's no retry.
+- **No stall alert for a finished probe.** At or above its target, probe 1 reads flat for as long as the grill keeps it warm, so the stall monitor stays quiet there. Raise the target and it can alert again. If you keep a record of the target already announced (`sensor.grill_probe_1_announced_target`, with `sensor.grill_cook_started`), it stays quiet for that target too, after the probe has cooled below it.
 - **The stall alert comes at most once every 4 hours.** The rate helper drops out whenever a poll fails, and without the limit each dropout during a stall would bring another alert.
 - **The grill cannot report what its auger, fan or igniter are doing.** Its status reply has no bits for them, so none of these automations can use them.
 - **Probe 1 Estimated Finish Time** projects the last 20 minutes of probe 1 readings to its target. It is:
