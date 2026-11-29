@@ -236,6 +236,39 @@ async def test_no_stall_alert_once_the_grill_is_off(hass: HomeAssistant, calls: 
     assert calls["notify"] == []
 
 
+async def test_no_stall_alert_for_a_finished_probe(hass: HomeAssistant, calls: Calls, freezer) -> None:
+    _cooking(hass, probe="203")  # at its target, kept warm
+    await _load(hass)
+
+    hass.states.async_set(RATE, "0.5")
+    await _later(hass, freezer, minutes=16)
+
+    assert calls["notify"] == []
+
+
+@pytest.mark.parametrize(
+    ("announced_minutes_after_cook_start", "alerts"),
+    [(60, 0), (-60, 1)],
+    ids=["announced this cook", "announced last cook"],
+)
+async def test_a_target_already_announced(
+    hass: HomeAssistant, calls: Calls, freezer, announced_minutes_after_cook_start: int, alerts: int
+) -> None:
+    started = dt_util.utcnow() - timedelta(hours=6)
+    announced = started + timedelta(minutes=announced_minutes_after_cook_start)
+    hass.states.async_set("sensor.grill_cook_started", started.isoformat())
+    hass.states.async_set(
+        "sensor.grill_probe_1_announced_target", "203", {"announced_at": announced.isoformat()}
+    )
+    _cooking(hass, probe="190")  # pulled and cooled below the target
+    await _load(hass)
+
+    hass.states.async_set(RATE, "0.5")
+    await _later(hass, freezer, minutes=16)
+
+    assert len(calls["notify"]) == alerts
+
+
 async def test_no_stall_alert_without_a_probe(
     hass: HomeAssistant, calls: Calls, freezer, caplog: pytest.LogCaptureFixture
 ) -> None:

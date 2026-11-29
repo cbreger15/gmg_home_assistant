@@ -5,6 +5,14 @@ while unblocking it for a current Home Assistant install, not assumed --
 see gmg.py's module docstring for the specifics on what's provably a bug
 versus what's preserved on purpose.
 
+## Corrected in the docs after 3.3.0 -- no stall alert for a finished probe
+
+The integration is unchanged. The stall monitor in `docs/automations.md` now
+has a "Probe 1 is not finished" condition: it stays quiet while probe 1 is at
+or above its target, and for a target already announced this cook where an
+optional announced-target sensor records one. Carried back from the author's
+Home Assistant configuration, where it had been added to the copy only.
+
 ## Corrected in the docs after 3.3.0 -- what a restart does to the hold
 
 The integration and the automations are unchanged. The page understated
